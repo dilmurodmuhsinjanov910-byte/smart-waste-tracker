@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="uz" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="EcoRoute — Toshkent shahrida chiqindi yig'ish tizimini real vaqtda kuzatish platformasi">
+    <title>{% block title %}EcoRoute — Waste Collection Tracker{% endblock %}</title>
+    
+    <!-- Favicon -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♻️</text></svg>">
+    
+    <!-- Google Fonts — Inter + JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50:  '#ecfdf5',
+                            100: '#d1fae5',
+                            200: '#a7f3d0',
+                            300: '#6ee7b7',
+                            400: '#34d399',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                            800: '#065f46',
+                            900: '#064e3b',
+                        },
+                        surface: {
+                            0:   '#030712',
+                            50:  '#0a0f1a',
+                            100: '#0f172a',
+                            200: '#1e293b',
+                            300: '#334155',
+                            400: '#475569',
+                        }
+                    },
+                    animation: {
+                        'float': 'float 6s ease-in-out infinite',
+                        'float-delayed': 'float 6s ease-in-out 2s infinite',
+                        'glow-pulse': 'glowPulse 3s ease-in-out infinite',
+                        'slide-up': 'slideUp 0.5s cubic-bezier(0.16,1,0.3,1)',
+                        'slide-down': 'slideDown 0.4s cubic-bezier(0.16,1,0.3,1)',
+                        'fade-in': 'fadeIn 0.6s ease-out',
+                        'scale-in': 'scaleIn 0.3s cubic-bezier(0.16,1,0.3,1)',
+                        'shimmer': 'shimmer 2s linear infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-12px)' },
+                        },
+                        glowPulse: {
+                            '0%, 100%': { opacity: 0.4 },
+                            '50%': { opacity: 0.8 },
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(20px)', opacity: 0 },
+                            '100%': { transform: 'translateY(0)', opacity: 1 },
+                        },
+                        slideDown: {
+                            '0%': { transform: 'translateY(-12px)', opacity: 0 },
+                            '100%': { transform: 'translateY(0)', opacity: 1 },
+                        },
+                        fadeIn: {
+                            '0%': { opacity: 0 },
+                            '100%': { opacity: 1 },
+                        },
+                        scaleIn: {
+                            '0%': { transform: 'scale(0.95)', opacity: 0 },
+                            '100%': { transform: 'scale(1)', opacity: 1 },
+                        },
+                        shimmer: {
+                            '0%': { backgroundPosition: '-200% 0' },
+                            '100%': { backgroundPosition: '200% 0' },
+                        },
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: #030712;
+            color: #e2e8f0;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* === ANIMATED MESH GRADIENT BACKGROUND === */
+        .mesh-bg {
+            position: fixed; inset: 0; z-index: 0; pointer-events: none;
+            overflow: hidden;
+        }
+        .mesh-bg::before {
+            content: '';
+            position: absolute;
+            width: 600px; height: 600px;
+            top: -100px; right: -100px;
+            background: radial-gradient(circle, rgba(16,185,129,0.12) 0%, transparent 70%);
+            animation: meshDrift1 20s ease-in-out infinite;
+        }
+        .mesh-bg::after {
+            content: '';
+            position: absolute;
+            width: 500px; height: 500px;
+            bottom: -80px; left: -80px;
+            background: radial-gradient(circle, rgba(6,182,212,0.10) 0%, transparent 70%);
+            animation: meshDrift2 25s ease-in-out infinite;
+        }
+        @keyframes meshDrift1 {
+            0%, 100% { transform: translate(0,0) scale(1); }
+            33% { transform: translate(50px, 30px) scale(1.1); }
+            66% { transform: translate(-30px, -20px) scale(0.95); }
+        }
+        @keyframes meshDrift2 {
+            0%, 100% { transform: translate(0,0) scale(1); }
+            33% { transform: translate(-40px, -25px) scale(1.08); }
+            66% { transform: translate(35px, 15px) scale(0.92); }
+        }
+
+        /* === GLASSMORPHISM === */
+        .glass {
+            background: rgba(10, 15, 26, 0.72);
+            backdrop-filter: blur(20px) saturate(1.3);
+            -webkit-backdrop-filter: blur(20px) saturate(1.3);
+            border: 1px solid rgba(255,255,255,0.06);
+        }
+        .glass-strong {
+            background: rgba(10, 15, 26, 0.88);
+            backdrop-filter: blur(24px) saturate(1.4);
+            -webkit-backdrop-filter: blur(24px) saturate(1.4);
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+        .glass-card {
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(16px) saturate(1.2);
+            -webkit-backdrop-filter: blur(16px) saturate(1.2);
+            border: 1px solid rgba(255,255,255,0.07);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.04);
+        }
+        .glass-panel {
+            background: rgba(10, 15, 26, 0.85);
+            backdrop-filter: blur(24px) saturate(1.3);
+            -webkit-backdrop-filter: blur(24px) saturate(1.3);
+            border-right: 1px solid rgba(255,255,255,0.06);
+        }
+
+        /* === PREMIUM SCROLLBAR === */
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(16, 185, 129, 0.2);
+            border-radius: 99px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(16, 185, 129, 0.45);
+        }
+
+        /* === MICRO INTERACTIONS === */
+        .hover-lift {
+            transition: transform 0.25s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.25s ease;
+        }
+        .hover-lift:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 28px -8px rgba(16,185,129,0.3);
+        }
+        .hover-glow {
+            transition: all 0.3s ease;
+        }
+        .hover-glow:hover {
+            box-shadow: 0 0 20px rgba(16,185,129,0.15), 0 4px 16px rgba(0,0,0,0.3);
+        }
+
+        /* === GRADIENT TEXT === */
+        .text-gradient {
+            background: linear-gradient(135deg, #34d399 0%, #22d3ee 50%, #818cf8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* === ANIMATED BORDER === */
+        .border-glow {
+            position: relative;
+        }
+        .border-glow::before {
+            content: '';
+            position: absolute;
+            inset: -1px;
+            border-radius: inherit;
+            padding: 1px;
+            background: linear-gradient(135deg, rgba(16,185,129,0.3), transparent 40%, transparent 60%, rgba(6,182,212,0.3));
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            pointer-events: none;
+        }
+
+        /* === NOISE TEXTURE OVERLAY === */
+        .noise-overlay::after {
+            content: '';
+            position: fixed;
+            inset: 0;
+            opacity: 0.015;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+            pointer-events: none;
+            z-index: 9998;
+        }
+
+        /* === SHIMMER LOADING === */
+        .shimmer-loading {
+            background: linear-gradient(90deg, rgba(30,41,59,0) 0%, rgba(30,41,59,0.5) 50%, rgba(30,41,59,0) 100%);
+            background-size: 200% 100%;
+            animation: shimmer 2s linear infinite;
+        }
+
+        /* === TOAST ANIMATION === */
+        .toast-enter {
+            animation: toastSlide 0.4s cubic-bezier(0.16,1,0.3,1);
+        }
+        @keyframes toastSlide {
+            0% { transform: translateX(100%) scale(0.9); opacity: 0; }
+            100% { transform: translateX(0) scale(1); opacity: 1; }
+        }
+        .toast-exit {
+            animation: toastFade 0.3s ease-out forwards;
+        }
+        @keyframes toastFade {
+            to { transform: translateX(30px); opacity: 0; }
+        }
+
+        /* === STATUS DOT GLOW === */
+        .status-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            position: relative;
+        }
+        .status-dot::before {
+            content: '';
+            position: absolute;
+            inset: -3px;
+            border-radius: 50%;
+            background: inherit;
+            opacity: 0.4;
+            animation: glowPulse 2s ease-in-out infinite;
+        }
+
+        /* === BUTTON RIPPLE === */
+        .btn-primary {
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            transition: all 0.3s ease;
+        }
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #34d399 0%, #10b981 100%);
+            box-shadow: 0 0 20px rgba(16,185,129,0.3), 0 8px 24px -8px rgba(16,185,129,0.4);
+        }
+        .btn-primary:active {
+            transform: scale(0.98);
+        }
+
+        /* === INPUT FOCUS GLOW === */
+        .input-glow:focus {
+            border-color: #10b981;
+            box-shadow: 0 0 0 3px rgba(16,185,129,0.1), 0 0 12px rgba(16,185,129,0.08);
+        }
+    </style>
+    
+    {% block extra_head %}{% endblock %}
+</head>
+<body class="flex flex-col min-h-screen noise-overlay relative">
+
+    <!-- Animated Background -->
+    <div class="mesh-bg"></div>
+
+    <!-- Header Navigation -->
+    <header class="glass-strong sticky top-0 z-50 border-b border-white/[0.04]" id="main-header">
+        <div class="px-5 py-3 flex items-center justify-between max-w-[2000px] mx-auto">
+            <!-- Brand -->
+            <a href="/" class="flex items-center gap-3 group">
+                <div class="relative">
+                    <div class="absolute inset-0 bg-brand-500/20 rounded-xl blur-md group-hover:bg-brand-500/30 transition-all duration-500"></div>
+                    <div class="relative bg-gradient-to-br from-brand-500/20 to-cyan-500/10 p-2.5 rounded-xl border border-brand-500/20 group-hover:border-brand-400/30 transition-all duration-300">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-brand-400 group-hover:text-brand-300 transition" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                    </div>
+                </div>
+                <div>
+                    <h1 class="text-base font-extrabold tracking-tight text-gradient leading-none">EcoRoute</h1>
+                    <p class="text-[9px] text-slate-500 font-semibold uppercase tracking-[0.2em] mt-0.5">Smart Waste Tracking</p>
+                </div>
+            </a>
+            
+            <!-- Right Section -->
+            <div class="flex items-center gap-3">
+                {% if user.is_authenticated %}
+                    <!-- Live Clock -->
+                    <div class="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-100/50 border border-white/[0.04]">
+                        <div class="status-dot bg-brand-500"></div>
+                        <span class="text-[11px] font-mono font-semibold text-slate-400" id="live-clock">--:--:--</span>
+                    </div>
+
+                    <!-- User Info -->
+                    <div class="flex items-center gap-3 pl-3 border-l border-white/[0.06]">
+                        <div class="hidden md:flex flex-col items-end">
+                            <span class="text-[13px] font-semibold text-slate-200 leading-tight">{{ user.first_name|default:user.username }}</span>
+                            <span class="text-[10px] text-slate-500 font-medium">{{ user.email }}</span>
+                        </div>
+                        
+                        <!-- Avatar -->
+                        <div class="relative group/avatar">
+                            <div class="absolute inset-0 rounded-full bg-gradient-to-br from-brand-500/40 to-cyan-500/40 blur-sm opacity-0 group-hover/avatar:opacity-100 transition-opacity duration-300"></div>
+                            <div class="relative h-9 w-9 rounded-full bg-gradient-to-br from-surface-200 to-surface-300 border border-white/[0.08] flex items-center justify-center overflow-hidden ring-2 ring-transparent group-hover/avatar:ring-brand-500/20 transition-all duration-300">
+                                {% if user.profile.avatar_url %}
+                                    <img src="{{ user.profile.avatar_url }}" alt="avatar" class="h-full w-full object-cover">
+                                {% else %}
+                                    <span class="text-xs font-bold text-brand-400 uppercase">{{ user.username|slice:":2" }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        
+                        <!-- Logout -->
+                        <a href="{% url 'logout' %}" class="group/logout px-3 py-2 text-[11px] font-semibold text-slate-400 hover:text-rose-400 rounded-lg bg-surface-100/30 hover:bg-rose-500/8 border border-transparent hover:border-rose-500/15 transition-all duration-300 flex items-center gap-1.5">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 opacity-60 group-hover/logout:opacity-100 transition" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                            </svg>
+                            <span>Chiqish</span>
+                        </a>
+                    </div>
+                {% else %}
+                    <a href="{% url 'login' %}" class="text-[13px] font-medium text-slate-400 hover:text-brand-400 transition-colors duration-200 px-3 py-2">Kirish</a>
+                    <a href="{% url 'signup' %}" class="btn-primary text-surface-0 text-[13px] font-bold px-5 py-2.5 rounded-xl hover-lift">Ro'yxatdan o'tish</a>
+                {% endif %}
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow flex flex-col relative z-10">
+        <!-- Toast Notification Area -->
+        {% if messages %}
+            <div class="fixed top-20 right-5 z-[9999] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none">
+                {% for message in messages %}
+                    <div class="pointer-events-auto toast-enter glass-card p-4 rounded-2xl flex items-start gap-3
+                        {% if message.tags == 'success' %} border-brand-500/20 shadow-brand-500/5
+                        {% elif message.tags == 'error' %} border-rose-500/20 shadow-rose-500/5
+                        {% else %} border-slate-700/30 {% endif %}"
+                        role="alert" id="toast-{{ forloop.counter }}">
+                        
+                        <!-- Icon -->
+                        <div class="flex-shrink-0 mt-0.5">
+                            {% if message.tags == 'success' %}
+                                <div class="h-7 w-7 rounded-lg bg-brand-500/15 flex items-center justify-center">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-brand-400" viewBox="0 0 20 20" fill="currentColor">
+                                        <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                                    </svg>
+                                </div>
+                            {% elif message.tags == 'error' %}
+                                <div class="h-7 w-7 rounded-lg bg-rose-500/15 flex items-center justify-center">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-rose-400" viewBox="0 0 20 20" fill="currentColor">
+                                        <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
+                                    </svg>
+                                </div>
+                            {% else %}
+                                <div class="h-7 w-7 rounded-lg bg-cyan-500/15 flex items-center justify-center">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-cyan-400" viewBox="0 0 20 20" fill="currentColor">
+                                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
+                                    </svg>
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="flex-grow min-w-0">
+                            <p class="text-xs font-semibold text-slate-200 leading-relaxed">{{ message }}</p>
+                        </div>
+                        
+                        <button onclick="dismissToast('toast-{{ forloop.counter }}')" class="flex-shrink-0 text-slate-500 hover:text-slate-300 transition p-1 -m-1 rounded-lg hover:bg-white/5">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </div>
+                {% endfor %}
+            </div>
+            <script>
+                function dismissToast(id) {
+                    const el = document.getElementById(id);
+                    if (el) { el.classList.add('toast-exit'); setTimeout(() => el.remove(), 300); }
+                }
+                setTimeout(() => {
+                    document.querySelectorAll('[id^="toast-"]').forEach(el => {
+                        el.classList.add('toast-exit');
+                        setTimeout(() => el.remove(), 300);
+                    });
+                }, 5000);
+            </script>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Global Scripts -->
+    <script>
+        // Live Clock
+        function updateClock() {
+            const el = document.getElementById('live-clock');
+            if (el) {
+                const now = new Date();
+                el.textContent = now.toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+            }
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+    </script>
+
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

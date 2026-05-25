@@ -1,0 +1,627 @@
+{% extends 'tracker/base.html' %}
+
+{% block title %}Bosh sahifa - EcoRoute{% endblock %}
+
+{% block extra_head %}
+<!-- Leaflet CSS and JS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+    #map {
+        height: calc(100vh - 84px);
+        width: 100%;
+        background-color: #0b0f19;
+    }
+    
+    /* Dark Theme Leaflet Customizations */
+    .leaflet-container {
+        font-family: 'Outfit', sans-serif;
+    }
+    .leaflet-popup-content-wrapper {
+        background: rgba(15, 23, 42, 0.9) !important;
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        color: #f1f5f9 !important;
+        border-radius: 16px !important;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5) !important;
+    }
+    .leaflet-popup-tip {
+        background: rgba(15, 23, 42, 0.9) !important;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .leaflet-control-zoom {
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+        background: rgba(15, 23, 42, 0.8) !important;
+        border-radius: 12px !important;
+        overflow: hidden;
+    }
+    .leaflet-control-zoom-in, .leaflet-control-zoom-out {
+        background: rgba(15, 23, 42, 0.8) !important;
+        color: #94a3b8 !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+    }
+    .leaflet-control-zoom-in:hover, .leaflet-control-zoom-out:hover {
+        background: #1e293b !important;
+        color: #10b981 !important;
+    }
+    .leaflet-bar {
+        box-shadow: none !important;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex-grow flex flex-col md:flex-row overflow-hidden" style="height:calc(100vh - 64px)">
+    
+    <!-- Sidebar -->
+    <aside class="w-80 flex-shrink-0 flex flex-col overflow-y-auto z-10 border-r border-white/5" style="background:rgba(8,12,22,0.92);backdrop-filter:blur(20px)">
+
+      <!-- Header stat cards -->
+      <div class="p-4 border-b border-white/5">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-[11px] font-bold uppercase tracking-widest text-slate-500">Monitoring</span>
+          <span class="flex gap-1 items-center">
+            <span class="animate-ping inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400 opacity-75"></span>
+            <span class="inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+            <span class="text-[10px] text-emerald-400 font-semibold ml-1">JONLI</span>
+          </span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="rounded-xl p-3" style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.15)">
+            <div class="flex items-center gap-2 mb-1">
+              <svg class="h-3.5 w-3.5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              <span class="text-[10px] text-slate-400 font-medium">Konteyner</span>
+            </div>
+            <div class="text-2xl font-black text-emerald-400" id="total-containers">0</div>
+          </div>
+          <div class="rounded-xl p-3" style="background:rgba(6,182,212,0.08);border:1px solid rgba(6,182,212,0.15)">
+            <div class="flex items-center gap-2 mb-1">
+              <svg class="h-3.5 w-3.5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm7 0a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM3 5h2l1.5 7h9L17 5H6"/></svg>
+              <span class="text-[10px] text-slate-400 font-medium">Mashina</span>
+            </div>
+            <div class="text-2xl font-black text-cyan-400" id="total-trucks">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Simulator -->
+      <div class="p-4 border-b border-white/5">
+        <button id="btn-simulate" onclick="runSimulation()" class="w-full py-2.5 rounded-xl text-[12px] font-bold text-slate-900 flex items-center justify-center gap-2 transition-all" style="background:linear-gradient(135deg,#10b981,#059669);box-shadow:0 4px 14px rgba(16,185,129,0.3)" onmouseover="this.style.boxShadow='0 6px 20px rgba(16,185,129,0.5)'" onmouseout="this.style.boxShadow='0 4px 14px rgba(16,185,129,0.3)'">
+          <svg id="sim-spinner" class="animate-spin h-3.5 w-3.5 hidden" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+          <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span>Simulyatsiya Ishga Tushirish</span>
+        </button>
+      </div>
+
+      <!-- Containers -->
+      <div class="p-4 border-b border-white/5 flex-shrink-0">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-[11px] font-bold uppercase tracking-widest text-slate-500">Konteynerlar</span>
+          <span class="text-[10px] text-slate-600" id="containers-summary"></span>
+        </div>
+        <div id="containers-list" class="space-y-2 overflow-y-auto max-h-64 pr-0.5">
+          <div class="text-xs text-slate-600 text-center py-6">Yuklanmoqda...</div>
+        </div>
+      </div>
+
+      <!-- Add Truck -->
+      <div class="p-4 border-b border-white/5">
+        <div class="flex items-center gap-2 mb-3">
+          <div class="h-5 w-5 rounded-md flex items-center justify-center" style="background:rgba(6,182,212,0.15)">
+            <svg class="h-3 w-3 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          </div>
+          <span class="text-[11px] font-bold uppercase tracking-widest text-slate-500">Yangi Mashina</span>
+        </div>
+        <form id="add-truck-form" onsubmit="submitAddTruck(event)" class="space-y-2.5">
+          <input type="text" id="new-truck-number" placeholder="Raqami: 01 A 777 AA" required
+                 class="w-full px-3 py-2 rounded-lg text-xs text-slate-200 placeholder-slate-600 outline-none transition-all"
+                 style="background:rgba(15,23,42,0.8);border:1px solid rgba(255,255,255,0.06)"
+                 onfocus="this.style.borderColor='rgba(6,182,212,0.5)'" onblur="this.style.borderColor='rgba(255,255,255,0.06)'">
+          <input type="text" id="new-driver-name" placeholder="Haydovchi ismi" required
+                 class="w-full px-3 py-2 rounded-lg text-xs text-slate-200 placeholder-slate-600 outline-none transition-all"
+                 style="background:rgba(15,23,42,0.8);border:1px solid rgba(255,255,255,0.06)"
+                 onfocus="this.style.borderColor='rgba(6,182,212,0.5)'" onblur="this.style.borderColor='rgba(255,255,255,0.06)'">
+          <input type="text" id="new-driver-phone" placeholder="Telefon: +998 90 000 00 00"
+                 class="w-full px-3 py-2 rounded-lg text-xs text-slate-200 placeholder-slate-600 outline-none transition-all"
+                 style="background:rgba(15,23,42,0.8);border:1px solid rgba(255,255,255,0.06)"
+                 onfocus="this.style.borderColor='rgba(6,182,212,0.5)'" onblur="this.style.borderColor='rgba(255,255,255,0.06)'">
+          
+          <div style="display:flex;flex-direction:column;gap:4px">
+              <span style="font-size:9px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.05em">Boradigan manzillari (Konteynerlar)</span>
+              <div id="container-checkboxes" class="space-y-1.5 max-h-24 overflow-y-auto p-2.5 rounded-lg custom-scrollbar" 
+                   style="background:rgba(15,23,42,0.8);border:1px solid rgba(255,255,255,0.06)">
+                  <div style="font-size:10px;color:#475569;text-align:center;padding:8px 0">Yuklanmoqda...</div>
+              </div>
+          </div>
+
+          <button type="submit" class="w-full py-2 rounded-lg text-[12px] font-bold text-white transition-all"
+                  style="background:linear-gradient(135deg,#0891b2,#1d4ed8);box-shadow:0 4px 12px rgba(8,145,178,0.25)"
+                  onmouseover="this.style.boxShadow='0 6px 18px rgba(8,145,178,0.4)'" onmouseout="this.style.boxShadow='0 4px 12px rgba(8,145,178,0.25)'">
+            ✦ Mashinani Qo'shish
+          </button>
+        </form>
+      </div>
+
+      <!-- Trucks list -->
+      <div class="p-4">
+        <span class="text-[11px] font-bold uppercase tracking-widest text-slate-500 block mb-3">Mashinalar</span>
+        <div id="trucks-list" class="space-y-2 overflow-y-auto max-h-48 pr-0.5">
+          <div class="text-xs text-slate-600 text-center py-4">Yuklanmoqda...</div>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- Map Area -->
+    <div class="flex-grow relative">
+        <div id="map"></div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // 1. Initialize Map
+    // Centered around Tashkent, Uzbekistan
+    const map = L.map('map', {
+        zoomControl: true,
+        attributionControl: false
+    }).setView([41.311081, 69.240562], 13);
+
+    // Dark Map Style (CartoDB Dark Matter)
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        maxZoom: 19
+    }).addTo(map);
+
+    // Keep track of markers, polylines, and popups
+    const containerMarkers = {};
+    const truckMarkers = {};
+    const activeRoutes = {};
+    let geojsonLayer = null;
+
+    // 2. Custom Icons
+    function getContainerIcon(fillLevel, status) {
+        let color = '#10b981'; // Green
+        if (status === 'HALF') {
+            color = '#f59e0b'; // Yellow/Orange
+        } else if (status === 'FULL') {
+            color = '#ef4444'; // Red
+        } else if (status === 'OVERFLOW') {
+            color = '#dc2626'; // Dark Red
+        }
+        
+        return L.divIcon({
+            className: 'custom-container-icon',
+            html: `
+                <div class="relative flex items-center justify-center">
+                    <div class="absolute h-8 w-8 rounded-full animate-ping opacity-25" style="background-color: ${color}"></div>
+                    <div class="h-6 w-6 rounded-full border border-slate-950 flex items-center justify-center shadow-lg transition-all duration-300" style="background-color: ${color}">
+                        <span class="text-[8px] font-extrabold text-slate-950">${Math.round(fillLevel)}%</span>
+                    </div>
+                </div>
+            `,
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
+        });
+    }
+
+    const truckIcon = L.divIcon({
+        className: 'custom-truck-icon',
+        html: `
+            <div class="flex items-center justify-center bg-slate-900 border border-cyan-400 p-1.5 rounded-xl shadow-xl hover:border-cyan-300 transition">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-cyan-400" viewBox="0 0 20 20" fill="currentColor">
+                    <path d="M8 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM15 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z" />
+                    <path d="M3 4a1 1 0 00-1 1v10a1 1 0 001 1h1.05a2.5 2.5 0 014.9 0H10a1 1 0 001-1V5a1 1 0 00-1-1H3zM14 7h-3v7h3.05a2.5 2.5 0 014.9 0H19a1 1 0 001-1v-4a3 3 0 00-3-3h-3z" />
+                </svg>
+            </div>
+        `,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14]
+    });
+
+    // 3. Fetch Initial Data via API
+    function loadInitialData() {
+        fetch("{% url 'get_map_data' %}")
+            .then(res => res.json())
+            .then(data => {
+                // A. Add Containers
+                document.getElementById('total-containers').innerText = data.containers.length;
+                const containerListDiv = document.getElementById('containers-list');
+                containerListDiv.innerHTML = '';
+                
+                data.containers.forEach(container => {
+                    // Create marker
+                    const marker = L.marker([container.latitude, container.longitude], {
+                        icon: getContainerIcon(container.fill_level, container.status)
+                    }).addTo(map);
+                    
+                    // Bind Popup
+                    updateContainerPopup(marker, container);
+                    
+                    // Store marker instance
+                    containerMarkers[container.id] = marker;
+                    
+                    // Append to Sidebar list
+                    appendContainerToSidebar(container);
+                });
+
+                // B. Add Trucks
+                document.getElementById('total-trucks').innerText = data.trucks.length;
+                const trucksListDiv = document.getElementById('trucks-list');
+                trucksListDiv.innerHTML = '';
+
+                data.trucks.forEach(truck => {
+                    // Create marker
+                    const marker = L.marker([truck.latitude, truck.longitude], {
+                        icon: truckIcon
+                    }).addTo(map);
+                    
+                    // Bind Popup
+                    updateTruckPopup(marker, truck);
+                    
+                    // Store marker
+                    truckMarkers[truck.id] = marker;
+                    
+                    // Append to Sidebar list
+                    appendTruckToSidebar(truck);
+                });
+
+                // C. Add Routes (Polylines)
+                data.routes.forEach(route => {
+                    const polyline = L.polyline(route.path_data, {
+                        color: '#06b6d4', // Cyan color
+                        weight: 3,
+                        opacity: 0.6,
+                        dashArray: '5, 10'
+                    }).addTo(map);
+                    
+                    activeRoutes[route.id] = polyline;
+                });
+
+                // D. Load Demo GeoJSON layer (district boundary)
+                populateContainerCheckboxes(data.containers);
+                loadGeoJsonOverlay();
+            })
+            .catch(err => {
+                console.error("Error loading map data: ", err);
+            });
+    }
+
+    // 4. Update Popup contents
+    function updateContainerPopup(marker, container) {
+        let colorClass = 'text-emerald-400';
+        if (container.status === 'HALF') colorClass = 'text-amber-400';
+        if (container.status === 'FULL' || container.status === 'OVERFLOW') colorClass = 'text-rose-500';
+
+        marker.bindPopup(`
+            <div class="p-1 min-w-[200px]">
+                <h4 class="text-sm font-bold text-slate-100 border-b border-slate-800 pb-1.5 mb-2">${container.name}</h4>
+                <div class="space-y-1 text-xs">
+                    <div class="flex justify-between"><span class="text-slate-400">Sig'imi:</span> <span class="font-semibold text-slate-200">${container.capacity} L</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">To'lish darajasi:</span> <span class="font-bold ${colorClass}">${Math.round(container.fill_level)}%</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Holati:</span> <span class="font-semibold ${colorClass}">${container.status_display}</span></div>
+                    <div class="text-[10px] text-slate-500 mt-2 text-right">Yangilandi: ${container.updated_at || 'Hozirgina'}</div>
+                </div>
+            </div>
+        `);
+    }
+
+    function updateTruckPopup(marker, truck) {
+        marker.bindPopup(`
+            <div class="p-1 min-w-[200px]">
+                <h4 class="text-sm font-bold text-slate-100 border-b border-slate-800 pb-1.5 mb-2">${truck.truck_number}</h4>
+                <div class="space-y-1 text-xs">
+                    <div class="flex justify-between"><span class="text-slate-400">Haydovchi:</span> <span class="font-semibold text-slate-200">${truck.driver_name}</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Telefon:</span> <span class="font-semibold text-slate-200">${truck.driver_phone || 'Mavjud emas'}</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Holati:</span> <span class="font-semibold text-cyan-400">${truck.status_display}</span></div>
+                    <div class="text-[10px] text-slate-500 mt-2 text-right">Yangilandi: ${truck.updated_at || 'Hozirgina'}</div>
+                </div>
+            </div>
+        `);
+    }
+
+    // 5. Append to Sidebar Lists
+    function getContainerColors(status) {
+        if (status === 'HALF')     return { bar: '#f59e0b', text: '#fbbf24', bg: 'rgba(245,158,11,0.08)', border: 'rgba(245,158,11,0.2)' };
+        if (status === 'FULL')     return { bar: '#ef4444', text: '#f87171', bg: 'rgba(239,68,68,0.08)',  border: 'rgba(239,68,68,0.2)' };
+        if (status === 'OVERFLOW') return { bar: '#dc2626', text: '#f87171', bg: 'rgba(220,38,38,0.1)',  border: 'rgba(220,38,38,0.3)' };
+        return                            { bar: '#10b981', text: '#34d399', bg: 'rgba(16,185,129,0.08)', border: 'rgba(16,185,129,0.2)' };
+    }
+
+    function appendContainerToSidebar(container) {
+        const list = document.getElementById('containers-list');
+        const c = getContainerColors(container.status);
+        const pct = Math.round(container.fill_level);
+
+        const row = document.createElement('div');
+        row.id = `sidebar-container-${container.id}`;
+        row.style.cssText = `background:${c.bg};border:1px solid ${c.border};border-radius:10px;padding:10px 12px;cursor:pointer;transition:all 0.2s`;
+        row.onmouseover = () => row.style.filter = 'brightness(1.15)';
+        row.onmouseout  = () => row.style.filter = '';
+        row.onclick = () => { map.setView([container.latitude, container.longitude], 16); containerMarkers[container.id].openPopup(); };
+        row.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">
+                <span style="font-size:11px;font-weight:600;color:#e2e8f0;line-height:1.3">${container.name}</span>
+                <span style="font-size:12px;font-weight:800;color:${c.text};margin-left:8px;flex-shrink:0">${pct}%</span>
+            </div>
+            <div style="height:4px;background:rgba(255,255,255,0.06);border-radius:99px;overflow:hidden">
+                <div id="bar-${container.id}" style="height:100%;width:${pct}%;background:${c.bar};border-radius:99px;transition:width 0.6s ease"></div>
+            </div>
+            <div style="font-size:10px;color:#64748b;margin-top:4px">${container.capacity} L &bull; ${container.status_display || container.status}</div>
+        `;
+        list.appendChild(row);
+    }
+
+    function appendTruckToSidebar(truck) {
+        const list = document.getElementById('trucks-list');
+        const isActive = truck.status === 'ACTIVE';
+        const statusColor = isActive ? '#34d399' : '#64748b';
+        const statusBg   = isActive ? 'rgba(16,185,129,0.1)' : 'rgba(100,116,139,0.08)';
+        const statusBorder = isActive ? 'rgba(52,211,153,0.25)' : 'rgba(100,116,139,0.2)';
+
+        const row = document.createElement('div');
+        row.id = `sidebar-truck-${truck.id}`;
+        row.style.cssText = `display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:10px;background:rgba(6,182,212,0.05);border:1px solid rgba(6,182,212,0.12);cursor:pointer;transition:all 0.2s`;
+        row.onmouseover = () => row.style.filter = 'brightness(1.2)';
+        row.onmouseout  = () => row.style.filter = '';
+        row.onclick = () => { map.setView([truck.latitude, truck.longitude], 16); truckMarkers[truck.id].openPopup(); };
+        row.innerHTML = `
+            <div style="display:flex;align-items:center;gap:8px">
+                <div style="width:28px;height:28px;border-radius:8px;background:rgba(6,182,212,0.12);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                    <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="#22d3ee" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10l1 1h1m8-11h3l3 4v4h-1m-5-7v7"/></svg>
+                </div>
+                <div>
+                    <div style="font-size:11px;font-weight:700;color:#e2e8f0">${truck.truck_number}</div>
+                    <div style="font-size:10px;color:#64748b;margin-top:1px">${truck.driver_name}</div>
+                </div>
+            </div>
+            <span id="truck-badge-${truck.id}" style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:6px;background:${statusBg};color:${statusColor};border:1px solid ${statusBorder}">${truck.status_display}</span>
+        `;
+        list.appendChild(row);
+    }
+    function populateContainerCheckboxes(containers) {
+        const wrap = document.getElementById('container-checkboxes');
+        if (!wrap) return;
+        wrap.innerHTML = '';
+        if (containers.length === 0) {
+            wrap.innerHTML = '<div style="font-size:10px;color:#475569;text-align:center;padding:8px 0">Manzillar yo\'q</div>';
+            return;
+        }
+        containers.forEach(c => {
+            const item = document.createElement('label');
+            item.style.cssText = 'display:flex;align-items:center;gap:8px;padding:3px 0;cursor:pointer;margin:0';
+            item.innerHTML = `
+                <input type="checkbox" name="selected_containers" value="${c.id}" 
+                       style="cursor:pointer;accent-color:#22d3ee;width:13px;height:13px;margin:0">
+                <span style="font-size:10.5px;color:#cbd5e1">${c.name}</span>
+            `;
+            wrap.appendChild(item);
+        });
+    }
+
+    // 6. WebSocket Setup
+    let socket = null;
+    function connectWebSocket() {
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${protocol}//${window.location.host}/ws/map/`;
+        
+        socket = new WebSocket(wsUrl);
+
+        socket.onmessage = function(e) {
+            const data = JSON.parse(e.data);
+            
+            // Handle updates dynamically
+            if (data.type === 'container_update') {
+                const id = data.id;
+                const marker = containerMarkers[id];
+                if (marker) {
+                    marker.setLatLng([data.latitude, data.longitude]);
+                    marker.setIcon(getContainerIcon(data.fill_level, data.status));
+                    updateContainerPopup(marker, data);
+
+                    // Update sidebar progress bar + colors
+                    const row = document.getElementById(`sidebar-container-${id}`);
+                    const bar = document.getElementById(`bar-${id}`);
+                    if (row && bar) {
+                        const c = getContainerColors(data.status);
+                        const pct = Math.round(data.fill_level);
+                        row.style.background = c.bg;
+                        row.style.borderColor = c.border;
+                        bar.style.width = pct + '%';
+                        bar.style.background = c.bar;
+                        // update pct text (first span)
+                        const pctEl = row.querySelector('span[style*="font-weight:800"]');
+                        if (pctEl) pctEl.textContent = pct + '%';
+                        if (pctEl) pctEl.style.color = c.text;
+                    }
+                }
+            } else if (data.type === 'truck_update') {
+                const id = data.id;
+                const marker = truckMarkers[id];
+                if (marker) {
+                    marker.setLatLng([data.latitude, data.longitude]);
+                    updateTruckPopup(marker, data);
+
+                    // Update truck badge
+                    const badge = document.getElementById(`truck-badge-${id}`);
+                    if (badge) {
+                        const isActive = data.status === 'ACTIVE';
+                        badge.textContent = data.status_display;
+                        badge.style.color  = isActive ? '#34d399' : '#64748b';
+                        badge.style.background = isActive ? 'rgba(16,185,129,0.1)' : 'rgba(100,116,139,0.08)';
+                        badge.style.borderColor = isActive ? 'rgba(52,211,153,0.25)' : 'rgba(100,116,139,0.2)';
+                    }
+                }
+            } else if (data.type === 'route_update') {
+                const id = data.id;
+                if (activeRoutes[id]) {
+                    activeRoutes[id].setLatLngs(data.path_data);
+                } else if (data.is_active) {
+                    const polyline = L.polyline(data.path_data, {
+                        color: '#06b6d4',
+                        weight: 3,
+                        opacity: 0.6,
+                        dashArray: '5, 10'
+                    }).addTo(map);
+                    activeRoutes[id] = polyline;
+                }
+            }
+        };
+
+        socket.onclose = function(e) {
+            console.log('WS Connection closed. Reconnecting in 3 seconds...', e.reason);
+            setTimeout(connectWebSocket, 3000);
+        };
+
+        socket.onerror = function(err) {
+            console.error('WS Connection error: ', err);
+            socket.close();
+        };
+    }
+
+    // 7. Live Simulation API Trigger
+    function runSimulation() {
+        const btn = document.getElementById('btn-simulate');
+        const spinner = document.getElementById('sim-spinner');
+        
+        btn.disabled = true;
+        spinner.classList.remove('hidden');
+
+        fetch("{% url 'trigger_simulation' %}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify({ type: 'all' })
+        })
+        .then(res => res.json())
+        .then(res => {
+            // Show alert or let websocket handle animations
+            setTimeout(() => {
+                btn.disabled = false;
+                spinner.classList.add('hidden');
+            }, 800);
+        })
+        .catch(err => {
+            console.error(err);
+            btn.disabled = false;
+            spinner.classList.add('hidden');
+        });
+    }
+
+    // 8. Load GeoJSON layer
+    function loadGeoJsonOverlay() {
+        // A demo GeoJSON polygon to display the primary collection zone (e.g. Tashkent Center)
+        const primaryZone = {
+            "type": "Feature",
+            "properties": {
+                "name": "EcoRoute Asosiy Hududi",
+                "description": "Chiqindi yig'ish tizimining 1-sonli markaziy xizmat ko'rsatish zonasi"
+            },
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [[
+                    [69.22, 41.30],
+                    [69.27, 41.30],
+                    [69.27, 41.33],
+                    [69.22, 41.33],
+                    [69.22, 41.30]
+                ]]
+            }
+        };
+
+        geojsonLayer = L.geoJSON(primaryZone, {
+            style: function(feature) {
+                return {
+                    color: '#10b981', // Emerald green border
+                    weight: 2,
+                    opacity: 0.4,
+                    fillColor: '#10b981',
+                    fillOpacity: 0.05
+                };
+            }
+        }).addTo(map);
+
+        geojsonLayer.bindPopup(function (layer) {
+            return `
+                <div class="p-1 text-xs">
+                    <strong class="text-emerald-400 text-sm font-bold">${layer.feature.properties.name}</strong><br>
+                    <span class="text-slate-300 mt-1 block">${layer.feature.properties.description}</span>
+                </div>
+            `;
+        });
+    }
+
+    // 9. Add Truck API Submission
+    function submitAddTruck(e) {
+        e.preventDefault();
+        
+        const truckNumber = document.getElementById('new-truck-number').value;
+        const driverName = document.getElementById('new-driver-name').value;
+        const driverPhone = document.getElementById('new-driver-phone').value;
+        const containerIds = Array.from(document.querySelectorAll('input[name="selected_containers"]:checked')).map(el => parseInt(el.value));
+        
+        fetch("{% url 'add_truck' %}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify({
+                truck_number: truckNumber,
+                driver_name: driverName,
+                driver_phone: driverPhone,
+                container_ids: containerIds
+            })
+        })
+        .then(res => {
+            if (!res.ok) {
+                return res.json().then(err => { throw new Error(err.error || 'Xatolik yuz berdi'); });
+            }
+            return res.json();
+        })
+        .then(data => {
+            // Reset form
+            document.getElementById('add-truck-form').reset();
+            
+            // Add new marker to map immediately
+            if (!truckMarkers[data.truck.id]) {
+                const marker = L.marker([data.truck.latitude, data.truck.longitude], {
+                    icon: truckIcon
+                }).addTo(map);
+                updateTruckPopup(marker, data.truck);
+                truckMarkers[data.truck.id] = marker;
+                appendTruckToSidebar(data.truck);
+                
+                // Update total count
+                const countEl = document.getElementById('total-trucks');
+                countEl.innerText = parseInt(countEl.innerText) + 1;
+            }
+
+            // Draw new custom route immediately
+            if (data.route) {
+                const polyline = L.polyline(data.route.path_data, {
+                    color: '#06b6d4',
+                    weight: 3,
+                    opacity: 0.6,
+                    dashArray: '5, 10'
+                }).addTo(map);
+                activeRoutes[data.route.id] = polyline;
+            }
+            
+            alert("Yangi mashina va uning chizilgan yo'nalishi muvaffaqiyatli saqlandi!");
+        })
+        .catch(err => {
+            alert(err.message);
+        });
+    }
+
+    // Initialize Page
+    window.onload = function() {
+        loadInitialData();
+        connectWebSocket();
+    };
+</script>
+{% endblock %}
